@@ -60,6 +60,16 @@ public abstract class BasePage {
         return wait.until(condition);
     }
 
+    /** True if a JavaScript alert is open right now (short poll, no exception). */
+    public boolean isJsAlertPresent() {
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(3)).until(ExpectedConditions.alertIsPresent());
+            return true;
+        } catch (org.openqa.selenium.TimeoutException e) {
+            return false;
+        }
+    }
+
     /** Waits for a JavaScript alert, returns its text and accepts it. */
     public String acceptAlert() {
         Alert alert = wait.until(ExpectedConditions.alertIsPresent());

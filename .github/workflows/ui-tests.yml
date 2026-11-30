@@ -31,7 +31,6 @@ jobs:
         with:
           name: selenium-java-reports
           path: |
-            target/extent-report
+            target/cucumber-reports
             target/surefire-reports
-            target/screenshots
           if-no-files-found: ignore

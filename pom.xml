@@ -5,22 +5,23 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.ecommerce</groupId>
-    <artifactId>selenium-java-framework</artifactId>
+    <artifactId>ecommerce-selenium-java-bdd</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
-    <name>E-commerce Selenium Java Framework</name>
+    <name>E-commerce Selenium Java BDD Framework</name>
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <selenium.version>4.27.0</selenium.version>
+        <cucumber.version>7.20.1</cucumber.version>
         <testng.version>7.10.2</testng.version>
-        <extent.version>5.1.2</extent.version>
         <slf4j.version>2.0.16</slf4j.version>
-        <!-- Overridable from the command line: -Dbrowser=edge -Dheadless=false -->
+        <!-- Overridable from the command line: -Dbrowser=edge -Dheadless=false -Dcucumber.filter.tags=@cart -->
         <browser>chrome</browser>
         <headless>true</headless>
         <base.url>https://www.demoblaze.com</base.url>
+        <cucumber.filter.tags></cucumber.filter.tags>
     </properties>
 
     <dependencies>
@@ -30,15 +31,28 @@
             <version>${selenium.version}</version>
         </dependency>
         <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-java</artifactId>
+            <version>${cucumber.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-testng</artifactId>
+            <version>${cucumber.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-picocontainer</artifactId>
+            <version>${cucumber.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.testng</groupId>
             <artifactId>testng</artifactId>
             <version>${testng.version}</version>
             <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.aventstack</groupId>
-            <artifactId>extentreports</artifactId>
-            <version>${extent.version}</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -49,11 +63,6 @@
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
             <version>${slf4j.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>commons-io</groupId>
-            <artifactId>commons-io</artifactId>
-            <version>2.18.0</version>
         </dependency>
     </dependencies>
 
@@ -69,15 +78,15 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
                 <configuration>
-                    <suiteXmlFiles>
-                        <suiteXmlFile>testng.xml</suiteXmlFile>
-                    </suiteXmlFiles>
+                    <includes>
+                        <include>**/runners/*.java</include>
+                    </includes>
                     <systemPropertyVariables>
                         <browser>${browser}</browser>
                         <headless>${headless}</headless>
                         <base.url>${base.url}</base.url>
+                        <cucumber.filter.tags>${cucumber.filter.tags}</cucumber.filter.tags>
                     </systemPropertyVariables>
-                    <testFailureIgnore>false</testFailureIgnore>
                 </configuration>
             </plugin>
         </plugins>
