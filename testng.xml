@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="E-commerce Regression" verbose="1">
+    <listeners>
+        <listener class-name="com.ecommerce.listeners.TestListener"/>
+    </listeners>
+    <test name="Catalog">
+        <classes>
+            <class name="com.ecommerce.tests.HomePageTests"/>
+            <class name="com.ecommerce.tests.ProductPageTests"/>
+        </classes>
+    </test>
+    <test name="Cart and Checkout">
+        <classes>
+            <class name="com.ecommerce.tests.CartTests"/>
+            <class name="com.ecommerce.tests.CheckoutTests"/>
+        </classes>
+    </test>
+</suite>

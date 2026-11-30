@@ -1,0 +1,37 @@
+name: UI tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  selenium-java:
+    name: Selenium + Java (Chrome, headless)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - uses: browser-actions/setup-chrome@v1
+
+      - name: Run TestNG suite
+        run: mvn -B test -Dbrowser=chrome -Dheadless=true
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-java-reports
+          path: |
+            target/extent-report
+            target/surefire-reports
+            target/screenshots
+          if-no-files-found: ignore
