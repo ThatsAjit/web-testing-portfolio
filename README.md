@@ -1,44 +1,48 @@
-# XYZ Bank UI Automation (Selenium + Java)
+# XYZ Bank UI Automation (Selenium + Java, Cucumber BDD)
 
-Selenium 4 / TestNG framework for the public XYZ Bank practice app:
+Selenium 4 / Cucumber-JVM / TestNG framework for the public XYZ Bank practice app:
 [globalsqa.com/angularJs-protractor/BankingProject](https://www.globalsqa.com/angularJs-protractor/BankingProject/#/login).
 Customers log in by picking a name (no password), so every flow is covered:
 customer login, account switching, deposit, withdrawal, transaction history,
 and the Bank Manager pages (add customer, open account, customers list with search and delete).
 
-The app keeps all of its data in browser localStorage. Every test starts a fresh
-browser profile, so each test sees the five seed customers with zero balances.
+Scenarios are written in Gherkin under `src/test/resources/features`. Step
+definitions drive Page Objects, and a per-scenario `ScenarioContext` (injected by
+PicoContainer) carries state between steps.
 
-A matching Playwright + C# framework lives in the separate `banking-playwright-dotnet` repository.
+The app keeps all of its data in browser localStorage. Every scenario starts a
+fresh browser profile, so each scenario sees the five seed customers with zero balances.
+
+A matching Playwright + C# (Reqnroll BDD) framework lives in the separate `banking-playwright-dotnet` repository.
 
 Known app quirk: the Transactions page filters rows by a date range whose input
 min/max are truncated to whole seconds. If two transactions, or the last
 transaction and the moment the list is opened, fall in the same wall-clock
 second, the range input fails validation and the list renders empty.
 `AccountPage` waits for a new second before submitting a transaction and before
-opening the list, so tests stay deterministic.
+opening the list, so scenarios stay deterministic.
 
-## Test cases (17)
+## Features and scenarios (17)
 
-| Class | Test | Checks |
-|---|---|---|
-| CustomerLoginTests | customerDropdownListsSeedCustomers | Five seed names in order |
-| CustomerLoginTests | customerLoginShowsAccountSummary | Welcome name, account 1004, balance 0, Dollar, URL #/account |
-| CustomerLoginTests | customerCanSwitchAccounts | Accounts 1004/1005/1006; selecting 1005 shows Pound |
-| CustomerLoginTests | logoutReturnsToCustomerLogin | Dropdown shown again at #/customer |
-| AccountTransactionTests | depositIncreasesBalance | "Deposit Successful", balance 500 |
-| AccountTransactionTests | withdrawalDecreasesBalance | "Transaction successful", 500 - 200 = 300 |
-| AccountTransactionTests | withdrawalOverBalanceIsRejected | Failure message, balance unchanged |
-| AccountTransactionTests | transactionsListShowsCreditAndDebit | Rows 500 Credit then 200 Debit |
-| AccountTransactionTests | resetClearsTransactions | Reset empties the table |
-| AccountTransactionTests | balancesAreTrackedPerAccount | Deposit on 1004 does not touch 1005 |
-| ManagerCustomerTests | addCustomerShowsSuccessAlert | "Customer added successfully with customer id :6" |
-| ManagerCustomerTests | addDuplicateCustomerIsRejected | "Please check the details. Customer may be duplicate." |
-| ManagerCustomerTests | openAccountShowsNewAccountNumber | "Account created successfully with account Number :1016" |
-| ManagerCustomerTests | customersListShowsSeedCustomers | 5 rows incl. Harry Potter E725JB 1004 1005 1006 |
-| ManagerCustomerTests | searchFiltersCustomers | "Harry" leaves one row |
-| ManagerCustomerTests | deleteCustomerRemovesRow | 4 rows, Harry Potter gone |
-| EndToEndTests | newCustomerCanTransactAfterAccountIsOpened | Manager adds Jane Doe + Rupee account 1016; she logs in, deposits 1000, sees the credit |
+| Feature (tag) | Scenario |
+|---|---|
+| customer_login (`@customer`) | Customer dropdown lists the five seed customers |
+| customer_login | Logging in shows the welcome name, first account, zero balance and currency |
+| customer_login | Customer can switch between their accounts |
+| customer_login | Logout returns to the customer login page |
+| account_transactions (`@transactions`) | Deposit increases the balance and shows a success message |
+| account_transactions | Withdrawal within the balance decreases it and shows a success message |
+| account_transactions | Withdrawal above the balance is rejected and the balance is unchanged |
+| account_transactions | Transactions list shows a credit and a debit in order |
+| account_transactions | Reset clears the transaction history |
+| account_transactions | Deposits are tracked per account |
+| manager (`@manager`) | Adding a customer shows a success alert with the new id |
+| manager | Adding an existing customer is rejected as a duplicate |
+| manager | Opening an account for a customer shows the new account number |
+| manager | Customers list shows the seed customers with their accounts |
+| manager | Search filters the customers list |
+| manager | Deleting a customer removes the row |
+| end_to_end (`@e2e`) | A customer created by the manager can log in, deposit and see the transaction |
 
 ## Running
 
@@ -49,35 +53,45 @@ Selenium Manager downloads the matching driver automatically.
 mvn test
 ```
 
+Run one feature by tag:
+
+```powershell
+mvn test "-Dcucumber.filter.tags=@manager"
+```
+
 | Property | Env var | Default |
 |---|---|---|
 | `browser` | `BROWSER` | `chrome` (`edge`, `firefox`) |
 | `headless` | `HEADLESS` | `true` |
 | `base.url` | `BASE_URL` | `https://www.globalsqa.com/angularJs-protractor/BankingProject` |
+| `cucumber.filter.tags` | | all scenarios |
 
 ```powershell
 mvn test "-Dbrowser=edge" "-Dheadless=false"
 ```
 
-Reports: `target/extent-report/index.html`, `target/surefire-reports/`, failure screenshots in `target/screenshots/`.
+Reports: `target/cucumber-reports/cucumber.html` (failed scenarios include a
+screenshot) and `target/cucumber-reports/cucumber.json`.
 
 ## Continuous integration
 
-`.github/workflows/ui-tests.yml` runs the suite headless on Chrome for every push and pull request to `main` and uploads the reports.
+`.github/workflows/ui-tests.yml` runs the suite headless on Chrome for every push and pull request to `main` and uploads the Cucumber report.
 
 ## Layout
 
 ```
 pom.xml
-testng.xml
 src/main/java/com/xyzbank/
-  config/ConfigReader.java        settings with property/env overrides
-  driver/DriverFactory.java       thread-safe WebDriver per test
-  pages/                          BasePage, LoginPage, CustomerLoginPage, AccountPage,
-                                  TransactionsPage, ManagerPage, CustomersPage
-  utils/                          ExtentManager, ScreenshotUtil
-src/test/java/com/xyzbank/
-  listeners/TestListener.java     Extent report + screenshot on failure
-  tests/                          BaseTest + 4 test classes
-src/test/resources/config.properties
+  config/ConfigReader.java          settings with property/env overrides
+  driver/DriverFactory.java         thread-safe WebDriver per scenario
+  pages/                            BasePage, LoginPage, CustomerLoginPage, AccountPage,
+                                    TransactionsPage, ManagerPage, CustomersPage
+src/test/java/com/xyzbank/bdd/
+  runners/TestRunner.java           Cucumber + TestNG entry point, report plugins
+  hooks/Hooks.java                  browser per scenario, screenshot on failure
+  context/ScenarioContext.java      state shared between steps
+  steps/                            LoginSteps, AccountSteps, ManagerSteps
+src/test/resources/
+  features/                         customer_login, account_transactions, manager, end_to_end
+  config.properties
 ```
