@@ -1,0 +1,116 @@
+name: UI tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  changes:
+    name: Select frameworks to run
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      any: ${{ steps.select.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select changed framework folders (all on manual run or first push)
+        id: select
+        shell: bash
+        run: |
+          all=$(ls -d selenium-java/*/ playwright-dotnet/*/ | sed 's#/$##' | sort)
+          before='${{ github.event.before }}'
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$before" ] || [ "$before" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$before" 2>/dev/null; then
+            selected="$all"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+            selected=$(echo "$changed" | grep -E '^(selenium-java|playwright-dotnet)/[^/]+/' | cut -d/ -f1-2 | sort -u)
+            echo "$changed" | grep -q '^\.github/' && selected="$all"
+          else
+            changed=$(git diff --name-only "$before" "${{ github.sha }}")
+            selected=$(echo "$changed" | grep -E '^(selenium-java|playwright-dotnet)/[^/]+/' | cut -d/ -f1-2 | sort -u)
+            echo "$changed" | grep -q '^\.github/' && selected="$all"
+          fi
+          echo "Selected:"; echo "$selected"
+          json=$(echo "$selected" | sed '/^$/d' | jq -R -s -c 'split("\n") | map(select(length > 0)) | map({project: ., kind: (split("/")[0])})')
+          echo "matrix=$json" >> "$GITHUB_OUTPUT"
+          if [ "$json" = "[]" ]; then echo "any=false" >> "$GITHUB_OUTPUT"; else echo "any=true" >> "$GITHUB_OUTPUT"; fi
+
+  test:
+    name: ${{ matrix.project }}
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJson(needs.changes.outputs.matrix) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---- Selenium + Java (Cucumber) ----
+      - uses: actions/setup-java@v4
+        if: matrix.kind == 'selenium-java'
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: ${{ matrix.project }}/pom.xml
+
+      - uses: browser-actions/setup-chrome@v1
+        if: matrix.kind == 'selenium-java'
+
+      - name: Download dependencies (retry on Maven Central rate limiting)
+        if: matrix.kind == 'selenium-java'
+        run: |
+          for attempt in 1 2 3 4; do
+            if mvn -B -q dependency:resolve dependency:resolve-plugins; then
+              exit 0
+            fi
+            echo "Dependency download failed (attempt $attempt, often Maven Central HTTP 429); retrying in 60s"
+            sleep 60
+          done
+          exit 1
+
+      - name: Run Cucumber suite
+        if: matrix.kind == 'selenium-java'
+        run: mvn -B test -Dbrowser=chrome -Dheadless=true
+
+      # ---- Playwright + C# (Reqnroll) ----
+      - uses: actions/setup-dotnet@v4
+        if: matrix.kind == 'playwright-dotnet'
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build
+        if: matrix.kind == 'playwright-dotnet'
+        run: dotnet build -c Release
+
+      - name: Install Playwright browsers
+        if: matrix.kind == 'playwright-dotnet'
+        run: pwsh bin/Release/net8.0/playwright.ps1 install --with-deps chromium
+
+      - name: Run NUnit suite
+        if: matrix.kind == 'playwright-dotnet'
+        run: dotnet test -c Release --no-build --logger trx --results-directory TestResults
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.kind }}-${{ matrix.project }}-reports
+          path: |
+            ${{ matrix.project }}/target/cucumber-reports
+            ${{ matrix.project }}/target/surefire-reports
+            ${{ matrix.project }}/TestResults
+            ${{ matrix.project }}/bin/Release/net8.0/test-artifacts
+          if-no-files-found: ignore
